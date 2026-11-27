@@ -5,14 +5,14 @@ import { GLOSSARY, type TermKey } from "./glossary";
 export const STEPS = ["Decision", "Metric & baseline", "Data", "Model", "Tool (UI)", "Monitoring & retirement"] as const;
 
 export const C = {
-  model: "#4c9bff",     // the model: airline blue, brightened for navy
-  baseline: "#7d8fab",  // today's method: slate
-  actual: "#f4f7fb",    // what really happened: white
-  bad: "#e5353d",       // problems only
-  good: "#3db37a",
-  band: "#4c9bff",
-  ref: "#5c7091",       // reference lines
-  extra: ["#5c7091", "#9aa9c0", "#e8a33a", "#4c9bff"],
+  model: "#5f8fd0",     // the model: muted airline blue
+  baseline: "#4a5b78",  // today's method: dim slate
+  actual: "#d9a650",    // what really happened: board amber
+  bad: "#c4505a",       // problems only
+  good: "#5fa883",
+  band: "#5f8fd0",
+  ref: "#3a4862",       // reference lines
+  extra: ["#3a4862", "#6f7f9a", "#d9a650", "#5f8fd0"],
 };
 
 // ---------- formatting
@@ -202,14 +202,14 @@ export function AtAGlance({ decision, result, health, onOpenTool }: {
       <div>
         <div className="glance-label">The decision</div>
         <div className="glance-text">{decision}</div>
-        <button className="link-btn" onClick={onOpenTool}>Try the tool →</button>
+        <button className="link-btn" onClick={onOpenTool}>Open the tool →</button>
       </div>
       <div>
         <div className="glance-label">Result vs today</div>
         <div className="glance-big">{result.headline}</div>
         <div className="glance-text muted">{result.detail}</div>
       </div>
-      <div>
+      <div className={`health-${health.status}`}>
         <div className="glance-label">Model health now <Pill s={health.status} /></div>
         <div className="glance-big">{health.headline}</div>
         <div className="glance-text muted">{health.detail}</div>

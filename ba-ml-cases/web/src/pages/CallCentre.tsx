@@ -6,11 +6,11 @@ import {
 import { get, post, type P3Event, type P3Summary, type P3WhatIf, type WhatIfInput } from "../api";
 import {
   Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Slider, Table, Term, gbp, hourLabel, num, pct,
-  shortTs, useDebounced, useFetch, worst,
+  shortTs, useDebounced, useFetch, useTabRoute, worst,
 } from "../components";
 
 export default function CallCentre() {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useTabRoute("callcentre");
   const { data: s, error } = useFetch(() => get<P3Summary>("/api/p3/summary"), []);
   return (
     <>
@@ -349,7 +349,7 @@ function Monitor({ s }: { s: P3Summary }) {
               <XAxis dataKey="ym" />
               <YAxis unit="%" />
               <Tooltip formatter={(v: number) => `${v.toFixed(1)}%`} />
-              <ReferenceArea y1={-10} y2={10} fill={C.good} fillOpacity={0.12} />
+              <ReferenceArea y1={-10} y2={10} fill={C.good} fillOpacity={0.1} ifOverflow="hidden" />
               <ReferenceArea x1="2026-09" x2="2026-11" fill={C.bad} fillOpacity={0.08} />
               <ReferenceLine y={0} stroke={C.ref} />
               <Bar isAnimationActive={false} dataKey="bias" name="bias %">

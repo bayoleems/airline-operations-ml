@@ -6,11 +6,11 @@ import {
 import { get, type P1Flight, type P1FlightOption, type P1Summary } from "../api";
 import {
   Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Table, Term, Toggle, gbp, num, pct,
-  useDebounced, useFetch, worst,
+  useDebounced, useFetch, useTabRoute, worst,
 } from "../components";
 
 export default function NoShow() {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useTabRoute("noshow");
   const { data: s, error } = useFetch(() => get<P1Summary>("/api/p1/summary"), []);
 
   return (

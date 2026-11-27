@@ -5,6 +5,7 @@ import NoShow from "./pages/NoShow";
 import Offers from "./pages/Offers";
 import CallCentre from "./pages/CallCentre";
 import Glossary from "./pages/Glossary";
+import About from "./pages/About";
 
 const PAGES = {
   overview: { num: "00", label: "Overview", el: <Overview /> },
@@ -12,11 +13,13 @@ const PAGES = {
   offers: { num: "02", label: "Upgrades & ancillary offers", el: <Offers /> },
   callcentre: { num: "03", label: "Call centre in disruption", el: <CallCentre /> },
   glossary: { num: "04", label: "Glossary", el: <Glossary /> },
+  about: { num: "05", label: "About this project", el: <About /> },
 } as const;
 type PageKey = keyof typeof PAGES;
 
+// URLs look like #/noshow/5 (case, tab number) so any screen can be shared as a link
 const fromHash = (): PageKey => {
-  const h = window.location.hash.replace("#/", "") as PageKey;
+  const h = window.location.hash.replace("#/", "").split("/")[0] as PageKey;
   return h in PAGES ? h : "overview";
 };
 

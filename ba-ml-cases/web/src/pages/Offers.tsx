@@ -3,11 +3,11 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { get, post, type Customer, type P2Score, type P2Summary } from "../api";
 import {
   Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Slider, Table, Term, Toggle, gbp, gbp2, num, pct,
-  useDebounced, useFetch, worst,
+  useDebounced, useFetch, useTabRoute, worst,
 } from "../components";
 
 export default function Offers() {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useTabRoute("offers");
   const { data: s, error } = useFetch(() => get<P2Summary>("/api/p2/summary"), []);
   return (
     <>

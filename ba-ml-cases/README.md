@@ -12,12 +12,13 @@ Every case follows the same six steps, so the structure becomes automatic:
 cd ba-ml-cases
 python -m venv .venv && source .venv/bin/activate   # or: uv venv .venv
 pip install -r requirements.txt
-python run_all.py          # generates data and trains all three (~2 min); trained artifacts are already included
+python run_all.py          # optional: regenerate data and retrain (~2 min); trained models are already included
 ```
 
 ### Option A: Streamlit UI
 
 ```bash
+pip install -r requirements-streamlit.txt
 streamlit run app.py
 ```
 

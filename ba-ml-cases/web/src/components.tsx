@@ -230,3 +230,16 @@ export function Details({ summary, children }: { summary: string; children: Reac
 const ORDER: Status[] = ["action", "watch", "ok", "na"];
 export const worst = (rows: Criterion[]): Status =>
   ORDER.find((s) => rows.some((r) => r.status === s)) ?? "na";
+
+// Keep the open tab in the URL (#/case/tab) so a specific screen can be linked to.
+export function useTabRoute(page: string): [number, (i: number) => void] {
+  const [tab, setTab] = useState(() => {
+    const m = window.location.hash.match(/^#\/[a-z]+\/(\d)/);
+    const n = m ? Number(m[1]) - 1 : 0;
+    return n >= 0 && n < STEPS.length ? n : 0;
+  });
+  useEffect(() => {
+    window.history.replaceState(null, "", `#/${page}/${tab + 1}`);
+  }, [page, tab]);
+  return [tab, setTab];
+}

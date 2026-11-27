@@ -1,0 +1,4 @@
+# Optional: the all-Python Streamlit UI (app.py)
+-r requirements.txt
+streamlit==1.67.0
+plotly==7.2.0

@@ -349,9 +349,9 @@ function Monitor({ s }: { s: P3Summary }) {
               <XAxis dataKey="ym" />
               <YAxis unit="%" />
               <Tooltip formatter={(v: number) => `${v.toFixed(1)}%`} />
-              <ReferenceArea y1={-10} y2={10} fill="#4cc27f" fillOpacity={0.12} />
+              <ReferenceArea y1={-10} y2={10} fill={C.good} fillOpacity={0.12} />
               <ReferenceArea x1="2026-09" x2="2026-11" fill={C.bad} fillOpacity={0.08} />
-              <ReferenceLine y={0} stroke="#888" />
+              <ReferenceLine y={0} stroke={C.ref} />
               <Bar isAnimationActive={false} dataKey="bias" name="bias %">
                 {bias.map((m) => <Cell key={m.ym} fill={Math.abs(m.bias) > 10 ? C.bad : C.model} />)}
               </Bar>

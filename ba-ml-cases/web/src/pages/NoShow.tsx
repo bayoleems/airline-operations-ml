@@ -174,7 +174,7 @@ function ModelTab({ s }: { s: P1Summary }) {
               <YAxis type="number" dataKey="observed" domain={[0, 0.5]} tickFormatter={(v) => pct(v, 0)} name="observed" />
               <Tooltip formatter={(v: number) => pct(v)} />
               <Legend />
-              <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }]} stroke="#999" strokeDasharray="4 4" />
+              <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }]} stroke={C.ref} strokeDasharray="4 4" />
               <Scatter isAnimationActive={false} name="baseline" data={s.calibration.baseline} fill={C.baseline} line />
               <Scatter isAnimationActive={false} name="model" data={s.calibration.model} fill={C.model} line />
             </ScatterChart>
@@ -235,10 +235,10 @@ function Tool() {
         The users are RM analysts. They don't want probabilities, they want a recommended authorisation level, the risk behind it,
         and the reason. They can override it with a logged reason, and the overrides become training signal.
       </Answer>
-      <div className="grid" style={{ gridTemplateColumns: "3fr 1fr 1fr" }}>
+      <div className="grid" style={{ gridTemplateColumns: "3fr 1fr 1fr", alignItems: "end" }}>
         <Select label="Flight-cabin (sorted by baseline vs model disagreement)" value={sel}
           options={flights.map((x) => ({ value: `${x.flight_id}|${x.cabin}`, label: x.label }))} onChange={(v) => pick(v)} />
-        <label className="field"><span>Denied-boarding cost £</span>
+        <label className="field"><span>Bumped passenger £</span>
           <input type="number" step={50} value={db} onChange={(e) => setDb(Number(e.target.value))} /></label>
         <label className="field"><span>Empty-seat value £</span>
           <input type="number" step={10} value={spoil} onChange={(e) => setSpoil(Number(e.target.value))} /></label>
@@ -273,7 +273,7 @@ function FlightView({ f, reveal, setReveal }: { f: P1Flight; reveal: boolean; se
       <div className="grid g2" style={{ marginTop: 14 }}>
         <ChartCard title="Expected cost by authorisation level">
           <ResponsiveContainer>
-            <LineChart data={f.curve} margin={{ top: 8, right: 16, bottom: 8, left: 10 }}>
+            <LineChart data={f.curve} margin={{ top: 22, right: 16, bottom: 8, left: 10 }}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="accepted" type="number" domain={["dataMin", "dataMax"]} />
               <YAxis tickFormatter={(v) => gbp(v)} width={70} />
@@ -287,12 +287,12 @@ function FlightView({ f, reveal, setReveal }: { f: P1Flight; reveal: boolean; se
         </ChartCard>
         <ChartCard title={`How many will show up if we accept ${recommended}?`} caption="Red bars: more passengers than seats.">
           <ResponsiveContainer>
-            <BarChart data={f.distribution} margin={{ top: 8, right: 16, bottom: 8, left: 0 }} barCategoryGap={0}>
+            <BarChart data={f.distribution} margin={{ top: 22, right: 16, bottom: 8, left: 0 }} barCategoryGap={0}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="shows" />
               <YAxis tickFormatter={(v) => pct(v, 0)} />
               <Tooltip formatter={(v: number) => pct(v)} labelFormatter={(l) => `${l} passengers show`} />
-              <ReferenceLine x={cap} stroke="#888" label={{ value: "capacity", position: "top" }} />
+              <ReferenceLine x={cap} stroke={C.ref} label={{ value: "capacity", position: "top" }} />
               <Bar isAnimationActive={false} dataKey="p" name="probability">
                 {f.distribution.map((d) => <Cell key={d.shows} fill={d.shows > cap ? C.bad : C.model} />)}
               </Bar>

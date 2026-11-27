@@ -5,12 +5,14 @@ import { GLOSSARY, type TermKey } from "./glossary";
 export const STEPS = ["Decision", "Metric & baseline", "Data", "Model", "Tool (UI)", "Monitoring & retirement"] as const;
 
 export const C = {
-  model: "#3b7ddd",
-  baseline: "#9aa3ad",
-  actual: "#e8590c",
-  bad: "#d64545",
-  band: "#3b7ddd",
-  extra: ["#9aa3ad", "#c9ced4", "#f0b27a", "#3b7ddd"],
+  model: "#4c9bff",     // the model: airline blue, brightened for navy
+  baseline: "#7d8fab",  // today's method: slate
+  actual: "#f4f7fb",    // what really happened: white
+  bad: "#e5353d",       // problems only
+  good: "#3db37a",
+  band: "#4c9bff",
+  ref: "#5c7091",       // reference lines
+  extra: ["#5c7091", "#9aa9c0", "#e8a33a", "#4c9bff"],
 };
 
 // ---------- formatting

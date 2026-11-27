@@ -7,11 +7,11 @@ import CallCentre from "./pages/CallCentre";
 import Glossary from "./pages/Glossary";
 
 const PAGES = {
-  overview: { label: "Overview: the answer structure", el: <Overview /> },
-  noshow: { label: "1 · No-shows → overbooking", el: <NoShow /> },
-  offers: { label: "2 · Upgrade & ancillary offers", el: <Offers /> },
-  callcentre: { label: "3 · Call-centre demand in disruption", el: <CallCentre /> },
-  glossary: { label: "Glossary: plain-English terms", el: <Glossary /> },
+  overview: { num: "00", label: "Overview", el: <Overview /> },
+  noshow: { num: "01", label: "No-shows → overbooking", el: <NoShow /> },
+  offers: { num: "02", label: "Upgrades & ancillary offers", el: <Offers /> },
+  callcentre: { num: "03", label: "Call centre in disruption", el: <CallCentre /> },
+  glossary: { num: "04", label: "Glossary", el: <Glossary /> },
 } as const;
 type PageKey = keyof typeof PAGES;
 
@@ -31,18 +31,21 @@ export default function App() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand">✈︎ Airline ML case studies</div>
+        <div className="brand">
+          <div className="brand-kicker">ML case studies</div>
+          <div className="brand-name">Airline operations</div>
+        </div>
         <nav className="nav">
           {(Object.keys(PAGES) as PageKey[]).map((k) => (
             <button key={k} className={page === k ? "active" : ""} onClick={() => (window.location.hash = `/${k}`)}>
-              {PAGES[k].label}
+              <span className="nav-num">{PAGES[k].num}</span>{PAGES[k].label}
             </button>
           ))}
         </nav>
         <div className="steps">
           <strong>Every answer, same order</strong>
           <ol>{STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
-          All data is synthetic, generated with known ground truth. Numbers are illustrative.
+          Synthetic data with known ground truth. Figures are illustrative.
         </div>
       </aside>
       <main className="main">

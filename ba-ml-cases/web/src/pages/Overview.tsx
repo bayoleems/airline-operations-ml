@@ -22,13 +22,13 @@ export default function Overview() {
       <p className="subtitle">Answer every case in the same six steps. Each case below is built end to end along them.</p>
 
       <div className="grid g3 case-cards">
-        <CaseCard href="noshow" title="1 · No-shows → overbooking" question="How many bookings should each flight accept?"
+        <CaseCard href="noshow" title="01 · No-shows → overbooking" question="How many bookings should each flight accept?"
           result={p1 && <>{pct(p1.denied_per_10k.model / p1.denied_per_10k.baseline - 1, 0)} bumped passengers, lower total cost</>}
           status={p1 && worst(p1.criteria)} note="Drifting: new travel-agent partner" />
-        <CaseCard href="offers" title="2 · Upgrade & ancillary offers" question="Which offer should the app show this customer?"
+        <CaseCard href="offers" title="02 · Upgrades & offers" question="Which offer should the app show this customer?"
           result={p2 && <>{gbp2(p2.ml.true_margin_per_session)} vs {gbp2(p2.rule.true_margin_per_session)} margin per session</>}
           status={p2 && worst(p2.criteria)} note="Stable; confirm with an A/B test" />
-        <CaseCard href="callcentre" title="3 · Call centre in disruption" question="How many agents do we need for the next 48 hours?"
+        <CaseCard href="callcentre" title="03 · Call centre in disruption" question="How many agents do we need for the next 48 hours?"
           result={p3 && <>{pct(p3.acc_test.wape_model_disrupted, 0)} vs {pct(p3.acc_test.wape_baseline_disrupted, 0)} forecast error when disrupted</>}
           status={p3 && worst(p3.criteria)} note="Over-forecasting since app self-rebooking" />
       </div>
@@ -36,9 +36,9 @@ export default function Overview() {
       <h2>The six steps</h2>
       <div className="grid g3">
         {STEPS.map((s, i) => (
-          <div className="card" key={s}>
-            <strong>{i + 1} · {s}</strong>
-            <p style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 4 }}>{BLURBS[i]}</p>
+          <div className="card step-card" key={s}>
+            <strong><span className="step-num">0{i + 1}</span>{s}</strong>
+            <p>{BLURBS[i]}</p>
           </div>
         ))}
       </div>
@@ -62,11 +62,9 @@ function CaseCard({ href, title, question, result, status, note }: {
     <div className="card" role="link" tabIndex={0} onClick={() => (window.location.hash = `/${href}`)}
       onKeyDown={(e) => e.key === "Enter" && (window.location.hash = `/${href}`)}>
       <h3>{title}</h3>
-      <p style={{ fontSize: 16, fontWeight: 600 }}>{question}</p>
-      <p style={{ fontSize: 20, fontWeight: 650, margin: "10px 0 6px" }}>{result ?? "…"}</p>
-      <p className="caption" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {status && <Pill s={status} />} {note}
-      </p>
+      <div className="case-q">{question}</div>
+      <div className="case-result">{result ?? "…"}</div>
+      <div className="case-note">{status && <Pill s={status} />} {note}</div>
     </div>
   );
 }

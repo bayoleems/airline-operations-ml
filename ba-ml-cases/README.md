@@ -45,6 +45,10 @@ uvicorn api.server:app --port 8008          # UI and API at http://localhost:800
 | `GET /api/p3/summary` · `GET /api/p3/event/{id}` | Forecast accuracy, staffing; replay a past disruption |
 | `POST /api/p3/whatif` | Calls and extra agents for planned cancellations |
 
+The TypeScript UI opens each case with an "at a glance" card (the decision, the result vs today, and model health now),
+leads each tool with a plain recommendation, and explains jargon on hover. All definitions are also on the Glossary page
+(`web/src/glossary.ts`).
+
 Both UIs use the same model code: shared helpers live in the case folders
 (`p1_noshow/model.py`, `p2_offers/data.py`, `p3_callcentre/whatif.py`).
 

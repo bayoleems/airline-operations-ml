@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Criterion, Row } from "./api";
+import type { Criterion, Row, Status } from "./api";
+import { GLOSSARY, type TermKey } from "./glossary";
 
 export const STEPS = ["Decision", "Metric & baseline", "Data", "Model", "Tool (UI)", "Monitoring & retirement"] as const;
 
@@ -167,3 +168,63 @@ export function useDebounced<T>(value: T, ms = 250): T {
   }, [value, ms]);
   return v;
 }
+
+// ---------- plain-English definitions on hover
+export function Term({ k, children }: { k: TermKey; children?: ReactNode }) {
+  const e = GLOSSARY[k];
+  const [flip, setFlip] = useState(false);
+  // open the tooltip leftwards when there isn't room on the right
+  const place = (el: HTMLElement) => setFlip(el.getBoundingClientRect().left + 300 > window.innerWidth);
+  return (
+    <span className={`term${flip ? " flip" : ""}`} tabIndex={0}
+      onMouseEnter={(ev) => place(ev.currentTarget)} onFocus={(ev) => place(ev.currentTarget)}>
+      {children ?? e.term}
+      <span className="tip" role="tooltip">
+        <b>{e.term}</b>
+        {e.plain}
+        {e.example && <i>e.g. {e.example}</i>}
+      </span>
+    </span>
+  );
+}
+
+// ---------- the three things that matter, shown above every case
+export function AtAGlance({ decision, result, health, onOpenTool }: {
+  decision: ReactNode;
+  result: { headline: ReactNode; detail: ReactNode };
+  health: { status: Status; headline: ReactNode; detail: ReactNode };
+  onOpenTool: () => void;
+}) {
+  return (
+    <div className="glance">
+      <div>
+        <div className="glance-label">The decision</div>
+        <div className="glance-text">{decision}</div>
+        <button className="link-btn" onClick={onOpenTool}>Try the tool →</button>
+      </div>
+      <div>
+        <div className="glance-label">Result vs today</div>
+        <div className="glance-big">{result.headline}</div>
+        <div className="glance-text muted">{result.detail}</div>
+      </div>
+      <div>
+        <div className="glance-label">Model health now <Pill s={health.status} /></div>
+        <div className="glance-big">{health.headline}</div>
+        <div className="glance-text muted">{health.detail}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Details({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="more">
+      <summary>{summary}</summary>
+      <div style={{ marginTop: 10 }}>{children}</div>
+    </details>
+  );
+}
+
+const ORDER: Status[] = ["action", "watch", "ok", "na"];
+export const worst = (rows: Criterion[]): Status =>
+  ORDER.find((s) => rows.some((r) => r.status === s)) ?? "na";

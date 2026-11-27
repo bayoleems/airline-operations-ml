@@ -4,12 +4,14 @@ import Overview from "./pages/Overview";
 import NoShow from "./pages/NoShow";
 import Offers from "./pages/Offers";
 import CallCentre from "./pages/CallCentre";
+import Glossary from "./pages/Glossary";
 
 const PAGES = {
   overview: { label: "Overview: the answer structure", el: <Overview /> },
   noshow: { label: "1 · No-shows → overbooking", el: <NoShow /> },
   offers: { label: "2 · Upgrade & ancillary offers", el: <Offers /> },
   callcentre: { label: "3 · Call-centre demand in disruption", el: <CallCentre /> },
+  glossary: { label: "Glossary: plain-English terms", el: <Glossary /> },
 } as const;
 type PageKey = keyof typeof PAGES;
 

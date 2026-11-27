@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { get, post, type Customer, type P2Score, type P2Summary } from "../api";
 import {
-  Answer, C, CaseTabs, ChartCard, Criteria, Loading, Metric, Select, Slider, Table, Toggle, gbp, gbp2, num, pct, useDebounced, useFetch,
+  Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Slider, Table, Term, Toggle, gbp, gbp2, num, pct,
+  useDebounced, useFetch, worst,
 } from "../components";
 
 export default function Offers() {
@@ -12,6 +13,7 @@ export default function Offers() {
     <>
       <h1>Upgrade & ancillary offers in the app</h1>
       <p className="subtitle">How would you build an offer recommender for the British Airways app?</p>
+      {s && <Glance s={s} openTool={() => setTab(4)} />}
       <CaseTabs tab={tab} setTab={setTab} />
       {!s ? <Loading error={error} /> : (
         <>
@@ -27,13 +29,34 @@ export default function Offers() {
   );
 }
 
+function Glance({ s, openTool }: { s: P2Summary; openTool: () => void }) {
+  const status = worst(s.criteria);
+  return (
+    <AtAGlance
+      decision={<>Which single offer card to show each customer in the app: seat, bag, lounge, Fast Track, an upgrade, or nothing.</>}
+      result={{
+        headline: <>+{pct(s.lift, 0)} margin per session</>,
+        detail: <>{gbp2(s.ml.true_margin_per_session)} vs {gbp2(s.rule.true_margin_per_session)} with today's rule, at the same
+          <Term k="takerate"> take rate</Term> ({pct(s.ml.true_accept_rate, 0)}). Estimated offline; needs an A/B test to confirm.</>,
+      }}
+      health={{
+        status,
+        headline: status === "ok" ? "Healthy" : "Needs attention",
+        detail: <>Predicted and actual take rates match week to week and inputs are stable. Next proof point: the
+          <Term k="holdout"> 5% holdout</Term> on the old rule.</>,
+      }}
+      onOpenTool={openTool}
+    />
+  );
+}
+
 function Decision({ s }: { s: P2Summary }) {
   return (
     <>
       <Answer>
         The decision is <b>which single offer card to show</b> a customer when they open Manage My Booking: extra-legroom seat, bag,
         lounge, Fast Track, a paid upgrade, or nothing. One slot means every choice has an opportunity cost. Upgrades also carry a
-        <b> displacement cost</b>: a premium seat given away cheaply may be one we could have sold at full fare.
+        <b> <Term k="displacement">displacement cost</Term></b>: a premium seat given away cheaply may be one we could have sold at full fare.
       </Answer>
       <div className="grid g2">
         <div className="card">
@@ -66,7 +89,7 @@ function MetricTab({ s }: { s: P2Summary }) {
   return (
     <>
       <Answer>
-        The north-star is <b>incremental ancillary margin per app session</b>, net of upgrade displacement. Guardrails: take rate
+        The north-star is <b><Term k="incrementality">incremental</Term> <Term k="ancillary">ancillary</Term> margin per app session</b>, net of upgrade displacement. Guardrails: take rate
         (customers aren't shown things they don't want), complaints and app rating, and premium-cabin yield. The baseline is the
         current rule, measured on a holdout.
       </Answer>
@@ -76,13 +99,11 @@ function MetricTab({ s }: { s: P2Summary }) {
         <Metric label="Take rate: rule" value={pct(s.rule.true_accept_rate)} />
         <Metric label="Take rate: ML" value={pct(s.ml.true_accept_rate)} delta={`${dTake >= 0 ? "+" : ""}${dTake.toFixed(1)}pp`} />
       </div>
-      <h2>Offline policy evaluation on logged test sessions</h2>
+      <h2>How each policy would have done (<Term k="ips">offline evaluation</Term>)</h2>
       <Table rows={s.evals} cols={[
         { key: "policy", label: "Policy" },
-        { key: "ips", label: "IPS estimate £", num: true, fmt: (v) => gbp2(v as number) },
-        { key: "snips", label: "SNIPS estimate £", num: true, fmt: (v) => gbp2(v as number) },
-        { key: "matches", label: "Logged matches", num: true },
-        { key: "true_margin_per_session", label: "True £/session", num: true, fmt: (v) => gbp2(v as number) },
+        { key: "true_margin_per_session", label: "£ per session (true)", num: true, fmt: (v) => gbp2(v as number) },
+        { key: "ips", label: "£ per session (estimated from logs)", num: true, fmt: (v) => gbp2(v as number) },
         { key: "true_accept_rate", label: "True take rate", num: true, fmt: (v) => pct(v as number) },
       ]} />
       <p style={{ marginTop: 14 }}>
@@ -101,7 +122,7 @@ function DataTab({ s }: { s: P2Summary }) {
     <>
       <Answer>
         One row per offer impression: customer and trip context at the moment of the session, the offer and price shown, the
-        <b> logging propensity</b>, and whether it was bought. Sources: PNR, loyalty, app analytics, the ancillary order system, and
+        <b> <Term k="propensity">logging propensity</Term></b>, and whether it was bought. Sources: PNR, loyalty, app analytics, the ancillary order system, and
         inventory (premium-cabin load factor) for displacement.
       </Answer>
       <Table rows={[
@@ -114,10 +135,9 @@ function DataTab({ s }: { s: P2Summary }) {
       <p style={{ marginTop: 14 }}>
         <b>Split:</b> first 9 months train ({num(s.n.train)} sessions), last 3 months test ({num(s.n.test)}).
         <b> Feedback-loop warning:</b> if we only log what the model chooses, we stop learning about offers it never shows. Keep an
-        exploration slice (here 20%; in production 5–10%).
+        <Term k="exploration">exploration slice</Term> (here 20%; in production 5–10%).
       </p>
-      <h2>Sample rows (synthetic)</h2>
-      <Table rows={s.sample} />
+      <Details summary="Show sample rows (synthetic)"><Table rows={s.sample} /></Details>
     </>
   );
 }
@@ -189,7 +209,7 @@ function Tool() {
     <>
       <Answer>
         Two users. The <b>customer</b> sees one clean card with a plain reason. The <b>commercial / digital team</b> sees the scores
-        behind it and the guardrails, and can pause an offer type.
+        behind it and the guardrails (including <Term k="loadfactor">load factor</Term>), and can pause an offer type.
       </Answer>
       <div className="grid" style={{ gridTemplateColumns: "minmax(240px, 2fr) 3fr", alignItems: "start" }}>
         <div className="card">

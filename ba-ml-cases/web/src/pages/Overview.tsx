@@ -1,50 +1,72 @@
-import { STEPS, Table } from "../components";
+import type { ReactNode } from "react";
+import { get, type P1Summary, type P2Summary, type P3Summary } from "../api";
+import { Pill, STEPS, gbp2, pct, useFetch, worst } from "../components";
 
 const BLURBS = [
-  "Which decision changes, who makes it, how often, at what granularity. The model serves the decision.",
-  "One business metric in £ or service terms, guardrails, and what's done today. Beat the baseline or don't ship.",
-  "Sources, the grain of a row, what's known at decision time, the label, and a time-based split.",
-  "Simplest model that could work first, then the decision layer that turns predictions into actions.",
-  "Who uses it, what they see, how they override it, and how the overrides feed back.",
-  "Inputs, predictions, outcomes. Pre-agreed thresholds to retrain, fall back, or retire.",
-];
-
-const SUMMARY = [
-  { case: "No-shows", decision: "Authorisation level per flight-cabin", metric: "£ spoilage + denied-boarding cost (vs route-average no-show rate)", data: "PNR, loyalty, schedule, DCS label", model: "GBM P(no-show) → Poisson-binomial → cost-minimising k", ui: "RM analyst: recommended level, risk, override with reason", monitor: "Calibration per flight, PSI on channel/fare mix, A/B vs holdout flights" },
-  { case: "Offers", decision: "Which one card to show in the app", metric: "Margin/session net of displacement (vs current waterfall rule)", data: "Impressions + propensity, PNR, loyalty, inventory", model: "GBM P(accept | offer) × margin, guardrails; bandit v2", ui: "Customer card + commercial console", monitor: "Take-rate calibration, IPS on exploration slice, 5% holdout" },
-  { case: "Call centre", decision: "Agents per hour for next 6–48h", metric: "% disrupted hours meeting SL per £ (vs same hour last week)", data: "ACD calls + OCC cancellations at announcement time", model: "GBM Poisson + quantiles → Erlang C", ui: "WFM duty manager: event view + what-if", monitor: "Bias on disrupted hours, coverage, structural breaks" },
+  "Which decision changes, who makes it, how often. The model serves the decision.",
+  "One business number (£ or service level), plus what's done today. Beat it or don't ship.",
+  "Where the data comes from, one row = what, and only what's known at decision time.",
+  "Simplest model that works, then the step that turns predictions into an action.",
+  "Who uses it, what they see, and how they override it.",
+  "What to watch, and the agreed point to retrain, fall back or switch off.",
 ];
 
 export default function Overview() {
+  const p1 = useFetch(() => get<P1Summary>("/api/p1/summary"), []).data;
+  const p2 = useFetch(() => get<P2Summary>("/api/p2/summary"), []).data;
+  const p3 = useFetch(() => get<P3Summary>("/api/p3/summary"), []).data;
+
   return (
     <>
       <h1>How would you build X for an airline?</h1>
-      <p className="subtitle">Use one structure every time. Each case in the sidebar is built end to end along it, with real models behind every tab.</p>
-      <div className="grid g6">
+      <p className="subtitle">Answer every case in the same six steps. Each case below is built end to end along them.</p>
+
+      <div className="grid g3 case-cards">
+        <CaseCard href="noshow" title="1 · No-shows → overbooking" question="How many bookings should each flight accept?"
+          result={p1 && <>{pct(p1.denied_per_10k.model / p1.denied_per_10k.baseline - 1, 0)} bumped passengers, lower total cost</>}
+          status={p1 && worst(p1.criteria)} note="Drifting: new travel-agent partner" />
+        <CaseCard href="offers" title="2 · Upgrade & ancillary offers" question="Which offer should the app show this customer?"
+          result={p2 && <>{gbp2(p2.ml.true_margin_per_session)} vs {gbp2(p2.rule.true_margin_per_session)} margin per session</>}
+          status={p2 && worst(p2.criteria)} note="Stable; confirm with an A/B test" />
+        <CaseCard href="callcentre" title="3 · Call centre in disruption" question="How many agents do we need for the next 48 hours?"
+          result={p3 && <>{pct(p3.acc_test.wape_model_disrupted, 0)} vs {pct(p3.acc_test.wape_baseline_disrupted, 0)} forecast error when disrupted</>}
+          status={p3 && worst(p3.criteria)} note="Over-forecasting since app self-rebooking" />
+      </div>
+
+      <h2>The six steps</h2>
+      <div className="grid g3">
         {STEPS.map((s, i) => (
           <div className="card" key={s}>
-            <h3>{i + 1}</h3>
-            <strong>{s}</strong>
-            <p style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 6 }}>{BLURBS[i]}</p>
+            <strong>{i + 1} · {s}</strong>
+            <p style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 4 }}>{BLURBS[i]}</p>
           </div>
         ))}
       </div>
-      <h2>Two-minute answers</h2>
-      <Table
-        rows={SUMMARY}
-        cols={[
-          { key: "case", label: "" }, { key: "decision", label: "Decision" }, { key: "metric", label: "Metric (baseline)" },
-          { key: "data", label: "Data" }, { key: "model", label: "Model" }, { key: "ui", label: "UI" }, { key: "monitor", label: "Monitor / retire" },
-        ]}
-      />
-      <h2>Things that impress in these interviews</h2>
+
+      <h2>What interviewers listen for</h2>
       <ul>
-        <li><b>Say the decision before the model.</b> "The model doesn't set the level; the optimiser does, using the model's probabilities."</li>
-        <li><b>Separate the model metric from the business metric</b>, and explain why they can disagree (no-shows average out across a cabin; acceptance isn't incrementality).</li>
-        <li><b>Use a time-based split and only features available at decision time</b> (check-in status, cancellation <i>announcement</i> time).</li>
-        <li><b>Name the feedback loop</b>: an offer model that only logs its own choices stops learning, so keep an exploration slice.</li>
-        <li><b>Pre-agree retirement</b>: "If it doesn't beat the holdout for 8 weeks, we switch it off."</li>
+        <li><b>The decision before the model.</b> "The model gives probabilities; a simple cost calculation turns them into the overbooking limit."</li>
+        <li><b>A business number, not just accuracy.</b> A better model doesn't always mean more money; say why (no-shows average out across a cabin).</li>
+        <li><b>Only data you'd have at the time.</b> No check-in status three days out; cancellations by when they were announced.</li>
+        <li><b>A plan for when it goes wrong.</b> "If it doesn't beat the holdout for 8 weeks, we switch it off."</li>
       </ul>
+      <p className="caption">New to a term? Open the Glossary in the sidebar, or hover any underlined word.</p>
     </>
+  );
+}
+
+function CaseCard({ href, title, question, result, status, note }: {
+  href: string; title: string; question: string; result?: ReactNode; status?: ReturnType<typeof worst>; note: string;
+}) {
+  return (
+    <div className="card" role="link" tabIndex={0} onClick={() => (window.location.hash = `/${href}`)}
+      onKeyDown={(e) => e.key === "Enter" && (window.location.hash = `/${href}`)}>
+      <h3>{title}</h3>
+      <p style={{ fontSize: 16, fontWeight: 600 }}>{question}</p>
+      <p style={{ fontSize: 20, fontWeight: 650, margin: "10px 0 6px" }}>{result ?? "…"}</p>
+      <p className="caption" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {status && <Pill s={status} />} {note}
+      </p>
+    </div>
   );
 }

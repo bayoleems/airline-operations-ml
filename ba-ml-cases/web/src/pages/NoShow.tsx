@@ -5,7 +5,8 @@ import {
 } from "recharts";
 import { get, type P1Flight, type P1FlightOption, type P1Summary } from "../api";
 import {
-  Answer, C, CaseTabs, ChartCard, Criteria, Loading, Metric, Select, Table, Toggle, gbp, num, pct, useDebounced, useFetch,
+  Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Table, Term, Toggle, gbp, num, pct,
+  useDebounced, useFetch, worst,
 } from "../components";
 
 export default function NoShow() {
@@ -16,6 +17,7 @@ export default function NoShow() {
     <>
       <h1>No-show prediction → overbooking levels</h1>
       <p className="subtitle">How would you build a no-show model to set overbooking for British Airways?</p>
+      {s && <Glance s={s} openTool={() => setTab(4)} />}
       <CaseTabs tab={tab} setTab={setTab} />
       {!s ? <Loading error={error} /> : (
         <>
@@ -31,13 +33,37 @@ export default function NoShow() {
   );
 }
 
+function Glance({ s, openTool }: { s: P1Summary; openTool: () => void }) {
+  const dbChange = s.denied_per_10k.model / s.denied_per_10k.baseline - 1;
+  const saving = s.costs.baseline - s.costs.model;
+  const last = s.monthly[s.monthly.length - 1];
+  const gap = (last.actual - last.predicted) * 100;
+  return (
+    <AtAGlance
+      decision={<>How many bookings to accept on each flight cabin (the <Term k="authorisation">authorisation level</Term>),
+        so that <Term k="spoilage">empty seats</Term> plus <Term k="deniedboarding">bumped passengers</Term> cost the least.</>}
+      result={{
+        headline: <>{pct(dbChange, 0)} bumped passengers</>,
+        detail: <>and {gbp(saving)} lower total cost ({pct(saving / s.costs.baseline, 1)}) than today's route-average rule over 4 months,
+          with slightly fewer empty seats.</>,
+      }}
+      health={{
+        status: worst(s.criteria),
+        headline: gap > 0 ? `Under-predicting by ${gap.toFixed(1)}pp` : `Over-predicting by ${(-gap).toFixed(1)}pp`,
+        detail: <>Since September a new travel-agent partner sends bookings that no-show more often (<Term k="drift">drift</Term>). Retrain before relying on it.</>,
+      }}
+      onOpenTool={openTool}
+    />
+  );
+}
+
 function Decision({ s }: { s: P1Summary }) {
   return (
     <>
       <Answer>
-        The decision is the <b>authorisation level</b>: how many seats each cabin of each flight may sell above physical capacity.
-        Revenue Management re-sets it daily up to departure. Too low and seats fly empty; too high and we deny boarding, pay
-        EU/UK261 compensation and damage loyalty. The model doesn't make the decision, it feeds a cost optimiser that does.
+        The decision is the <b><Term k="authorisation">authorisation level</Term></b>: how many seats each cabin of each flight may
+        sell above physical capacity. <Term k="rm">Revenue Management</Term> re-sets it daily up to departure. Too low and seats fly
+        empty; too high and we <Term k="deniedboarding">deny boarding</Term>, pay <Term k="uk261">UK/EU261</Term> compensation and damage loyalty. The model doesn't make the decision, it feeds a cost optimiser that does.
       </Answer>
       <div className="grid g2">
         <div className="card">
@@ -71,8 +97,8 @@ function MetricTab({ s }: { s: P1Summary }) {
   return (
     <>
       <Answer>
-        The success metric is <b>total spoilage + denied-boarding cost per flight</b>, with a guardrail on <b>denied boardings per
-        10,000 passengers</b>. Model accuracy is a diagnostic, not the goal. The baseline is what RM does today: the historical
+        The success metric is <b>total <Term k="spoilage">spoilage</Term> + denied-boarding cost per flight</b>, with a guardrail on
+        <b> denied boardings per 10,000 passengers</b>. Model accuracy is a diagnostic, not the goal. The <Term k="baseline">baseline</Term> is what RM does today: the historical
         no-show rate for that route and cabin, applied to every passenger.
       </Answer>
       <div className="grid g4 metrics">
@@ -105,7 +131,7 @@ function DataTab({ s }: { s: P1Summary }) {
     <>
       <Answer>
         One row per booked passenger per flight-cabin, with what was known at the decision point (T-3 days) and the label: did
-        they board? Sources: reservations (PNR), loyalty, schedule and departure control. Split by <b>time</b>, never at random.
+        they board? Sources: reservations (PNR), loyalty, schedule and departure control. <Term k="timesplit">Split by time</Term>, never at random.
       </Answer>
       <Table rows={[
         { source: "Reservations (PNR)", fields: "fare family, channel, booking lead time, party size, Saturday-night stay", watch: "fare rules decide whether a no-show forfeits the ticket" },
@@ -115,10 +141,9 @@ function DataTab({ s }: { s: P1Summary }) {
       ]} cols={[{ key: "source", label: "Source" }, { key: "fields", label: "Fields" }, { key: "watch", label: "Watch-outs" }]} />
       <p style={{ marginTop: 14 }}>
         <b>Split:</b> train Jan 2025–Apr 2026 ({num(s.n.train)} rows), test May–Aug 2026 ({num(s.n.test)}), "live" Sep–Oct 2026
-        ({num(s.n.live)}) for monitoring. <b>Leakage to avoid:</b> online check-in status (only exists at T-24h), and anything recorded after the decision point.
+        ({num(s.n.live)}) for monitoring. <b><Term k="leakage">Leakage</Term> to avoid:</b> online check-in status (only exists at T-24h), and anything recorded after the decision point.
       </p>
-      <h2>Sample rows (synthetic)</h2>
-      <Table rows={s.sample} />
+      <Details summary="Show sample rows (synthetic)"><Table rows={s.sample} /></Details>
     </>
   );
 }
@@ -129,14 +154,16 @@ function ModelTab({ s }: { s: P1Summary }) {
   return (
     <>
       <Answer>
-        Gradient-boosted trees on passenger-level features give a calibrated P(no-show) per passenger. Adding those
-        probabilities gives the full distribution of how many people show up (a Poisson-binomial), and the optimiser picks the
+        <Term k="gbm">Gradient-boosted trees</Term> on passenger-level <Term k="feature">features</Term> give a
+        <Term k="calibration"> calibrated</Term> P(no-show) per passenger. Combining those gives the
+        <Term k="poissonbinomial"> odds of how many people show up</Term>, and the optimiser picks the
         overbooking level with the lowest expected cost. A logistic regression is a fine v1; keep the GBM only if it pays for itself.
       </Answer>
       <Table rows={rows} cols={[
-        { key: "model", label: "" }, { key: "auc", label: "AUC", num: true }, { key: "log_loss", label: "Log-loss", num: true },
-        { key: "brier", label: "Brier", num: true }, { key: "ece", label: "Calibration error", num: true },
-        { key: "compartment_mae_noshows", label: "MAE no-shows per cabin", num: true },
+        { key: "model", label: "" },
+        { key: "auc", label: "AUC (ranking)", num: true, fmt: (v) => (v as number).toFixed(2) },
+        { key: "ece", label: "Calibration error", num: true, fmt: (v) => (v as number).toFixed(4) },
+        { key: "compartment_mae_noshows", label: "No-shows off by, per cabin", num: true, fmt: (v) => num(v as number, 1) },
       ]} />
       <div className="grid g2" style={{ marginTop: 14 }}>
         <ChartCard title="Calibration: predicted vs observed no-show rate">
@@ -225,14 +252,23 @@ function FlightView({ f, reveal, setReveal }: { f: P1Flight; reveal: boolean; se
   const cap = f.capacity;
   const recommended = cap + f.k_model;
   const outcome = (shows: number) => `${shows} showed → ${Math.max(shows - cap, 0)} denied, ${Math.max(cap - shows, 0)} empty`;
+  const diff = f.k_model - f.k_baseline;
   return (
     <>
+      <div className="reco">
+        <div className="reco-label">Recommendation</div>
+        Accept up to <b>{recommended} bookings</b> for these {cap} seats ({diff >= 0 ? `${diff} more` : `${-diff} fewer`} than today's
+        rule of {cap + f.k_baseline}). We expect about <b>{Math.round(f.expected_noshows)} no-shows</b>.{" "}
+        {f.p_any_denied < 0.5
+          ? <>Most likely nobody is bumped; there's a <b>{pct(f.p_any_denied, 0)} chance</b> at least one passenger is.</>
+          : <>There's a <b>{pct(f.p_any_denied, 0)} chance</b> at least one passenger is bumped: the empty seats it avoids are worth that risk.</>}
+      </div>
       <div className="grid g4 metrics">
-        <Metric label="Recommended authorisation (model)" value={recommended} delta={`+${f.k_model} over ${cap} seats`} />
+        <Metric label="Recommended limit (model)" value={recommended} delta={`+${f.k_model} over ${cap} seats`} />
         <Metric label="Today's rule (route average)" value={cap + f.k_baseline} delta={`+${f.k_baseline}`} />
-        <Metric label="Expected no-shows at that level" value={num(f.expected_noshows, 1)} />
-        <Metric label="P(at least one denied boarding)" value={pct(f.p_any_denied, 0)}
-          delta={`E[denied] ${num(f.expected_denied, 2)} · E[empty] ${num(f.expected_empty, 1)}`} />
+        <Metric label="Expected no-shows" value={num(f.expected_noshows, 1)} />
+        <Metric label="Chance anyone is bumped" value={pct(f.p_any_denied, 0)}
+          delta={`avg ${num(f.expected_denied, 2)} bumped · ${num(f.expected_empty, 1)} empty seats`} />
       </div>
       <div className="grid g2" style={{ marginTop: 14 }}>
         <ChartCard title="Expected cost by authorisation level">
@@ -300,10 +336,15 @@ function Monitor({ s }: { s: P1Summary }) {
   return (
     <>
       <Answer>
-        Monitor three layers: <b>inputs</b> (drift in channel and fare mix), <b>predictions</b> (predicted vs actual no-shows per
-        flight, weekly) and <b>outcomes</b> (denied boardings and spoilage against a holdout of flights still on the old rule).
-        Retire or retrain on pre-agreed triggers, not gut feel.
+        Monitor three layers: <b>inputs</b> (<Term k="drift">drift</Term> in channel and fare mix), <b>predictions</b> (predicted vs actual no-shows per
+        flight, weekly) and <b>outcomes</b> (denied boardings and spoilage against a <Term k="holdout">holdout</Term> of flights still on the old rule).
+        Retire or retrain on <Term k="retire">pre-agreed triggers</Term>, not gut feel.
       </Answer>
+      <div className="callout warn">
+        <b>What's wrong right now:</b> from September a new travel-agent (OTA) partner doubled the OTA share, and those bookings
+        no-show far more often. The model under-predicts no-shows by ~2pp, so it now <b>overbooks too little</b> and seats fly empty.
+        <br /><b>Action:</b> retrain on recent weeks with an OTA-partner feature; until then, cap overbooking at today's rule.
+      </div>
       <div className="grid" style={{ gridTemplateColumns: "3fr 2fr" }}>
         <ChartCard title="Monthly calibration check">
           <ResponsiveContainer>
@@ -321,17 +362,12 @@ function Monitor({ s }: { s: P1Summary }) {
           </ResponsiveContainer>
         </ChartCard>
         <div>
-          <h3>Input drift (PSI, train vs live)</h3>
+          <h3>Input <Term k="psi">drift (PSI)</Term>, train vs live</h3>
           <Table rows={s.drift} />
         </div>
       </div>
       <h2>Retirement / retrain criteria, with live status</h2>
       <Criteria rows={s.criteria} />
-      <div className="callout warn">
-        <b>Diagnosis:</b> from Sep 2026 the OTA share doubled and those bookings no-show far more often. The model under-predicts by
-        ~2pp, so it now <b>under-overbooks</b>. Action: retrain with recent weeks, add an OTA-partner feature, and tighten the
-        overbooking cap until the retrained model passes calibration.
-      </div>
     </>
   );
 }

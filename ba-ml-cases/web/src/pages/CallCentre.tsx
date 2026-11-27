@@ -5,7 +5,8 @@ import {
 } from "recharts";
 import { get, post, type P3Event, type P3Summary, type P3WhatIf, type WhatIfInput } from "../api";
 import {
-  Answer, C, CaseTabs, ChartCard, Criteria, Loading, Metric, Select, Slider, Table, gbp, hourLabel, num, pct, shortTs, useDebounced, useFetch,
+  Answer, AtAGlance, C, CaseTabs, ChartCard, Criteria, Details, Loading, Metric, Select, Slider, Table, Term, gbp, hourLabel, num, pct,
+  shortTs, useDebounced, useFetch, worst,
 } from "../components";
 
 export default function CallCentre() {
@@ -15,6 +16,7 @@ export default function CallCentre() {
     <>
       <h1>Call-centre demand forecasting during disruption</h1>
       <p className="subtitle">How would you forecast call-centre demand during disruption at British Airways?</p>
+      {s && <Glance s={s} openTool={() => setTab(4)} />}
       <CaseTabs tab={tab} setTab={setTab} />
       {!s ? <Loading error={error} /> : (
         <>
@@ -30,11 +32,36 @@ export default function CallCentre() {
   );
 }
 
+function Glance({ s, openTool }: { s: P3Summary; openTool: () => void }) {
+  const a = s.acc_test;
+  const by = Object.fromEntries(s.staffing.map((r) => [r.policy, r]));
+  const b = by["Baseline (last week)"], p90 = by["Model P90"];
+  const lastBias = [...s.monthly].reverse().find((m) => m.bias_pct_disrupted != null)?.bias_pct_disrupted ?? 0;
+  return (
+    <AtAGlance
+      decision={<>How many agents to put on the phones each hour for the next 6–48 hours when flights are being cancelled.</>}
+      result={{
+        headline: <>{pct(a.wape_model_disrupted, 0)} vs {pct(a.wape_baseline_disrupted, 0)} error</>,
+        detail: <>on disrupted hours (<Term k="wape">WAPE</Term>). Staffing to the <Term k="quantile">P90 forecast</Term> hits
+          <Term k="servicelevel"> service level</Term> in {p90["disrupted_hours_meeting_SL_%"].toFixed(0)}% of disrupted hours vs
+          {" "}{b["disrupted_hours_meeting_SL_%"].toFixed(0)}% today, for {pct(p90.cost_gbp / b.cost_gbp - 1, 0)} more agent cost.</>,
+      }}
+      health={{
+        status: worst(s.criteria),
+        headline: `Over-forecasting surges by ${lastBias > 0 ? "+" : ""}${lastBias.toFixed(0)}%`,
+        detail: <>App self-rebooking launched 15 Sep, so fewer people phone (<Term k="structuralbreak">structural break</Term>).
+          Fall back to the baseline for disruptions and retrain.</>,
+      }}
+      onOpenTool={openTool}
+    />
+  );
+}
+
 function Decision() {
   return (
     <>
       <Answer>
-        The decision is <b>how many agents to have on the phones each hour for the next 6–48 hours</b>: whether to call in overtime,
+        The decision is <b>how many agents to have on the phones each hour for the next 6–48 hours</b> (a <Term k="wfm">WFM</Term> call): whether to call in overtime,
         activate the outsourced partner's surge capacity, cancel training, or switch on an IVR message and callback. When Ops Control
         cancels flights, call demand jumps within hours. A forecast that only knows last week misses that completely.
       </Answer>
@@ -59,9 +86,10 @@ function MetricTab({ s }: { s: P3Summary }) {
   return (
     <>
       <Answer>
-        Forecast metric: <b>WAPE on disrupted hours</b> (that's where the money is), with prediction-interval coverage because we
-        staff to a quantile. Business metric: <b>% of hours meeting service level</b> ({pct(s.params.sl_target, 0)} answered in
-        {" "}{s.params.sl_seconds}s) and calls waiting too long, per £ of agent cost. Baseline: same hour last week.
+        Forecast metric: <b><Term k="wape">WAPE</Term> on disrupted hours</b> (that's where the money is), with
+        <Term k="coverage"> interval coverage</Term> because we staff to a <Term k="quantile">quantile</Term>. Business metric:
+        <b> % of hours meeting <Term k="servicelevel">service level</Term></b> ({pct(s.params.sl_target, 0)} answered in
+        {" "}{s.params.sl_seconds}s) and calls waiting too long, per £ of agent cost. Baseline: <Term k="seasonalnaive">same hour last week</Term>.
       </Answer>
       <div className="grid g4 metrics">
         <Metric label="WAPE all hours: baseline" value={pct(a.wape_baseline)} />
@@ -115,8 +143,7 @@ function DataTab({ s }: { s: P3Summary }) {
       </p>
       <p><b>Split:</b> train to Feb 2026 ({num(s.n.train)} hours), test Mar to mid-Sep 2026 ({num(s.n.test)}), live mid-Sep to Nov 2026
         ({num(s.n.live)}). {s.n.events} disruption events in total.</p>
-      <h2>Sample rows (synthetic)</h2>
-      <Table rows={s.sample} />
+      <Details summary="Show sample rows (synthetic)"><Table rows={s.sample} /></Details>
     </>
   );
 }
@@ -127,8 +154,8 @@ function ModelTab({ s }: { s: P3Summary }) {
     <>
       <Answer>
         Gradient-boosted regressors with a Poisson loss for expected calls, and quantile loss for P10/P90. The model learns the
-        normal shape from calendar features and the surge from cancellation windows. Erlang C then converts calls and handle time
-        into agents. Compare against seasonal naive and a simple "normal + k × cancelled pax" regression first.
+        normal shape from calendar features and the surge from cancellation windows. <Term k="erlangc">Erlang C</Term> then converts
+        calls and <Term k="aht">handle time</Term> into agents. Compare against seasonal naive and a simple "normal + k × cancelled pax" regression first.
       </Answer>
       <div className="grid g3">
         <Metric label="P10–P90 coverage (target 80%)" value={pct(a.p10_p90_coverage, 0)} />
@@ -189,6 +216,14 @@ function WhatIf() {
       {error && !r && <Loading error={error} />}
       {!d ? <Loading /> : (
         <>
+          <div className="reco">
+            <div className="reco-label">Recommendation</div>
+            {d.first_gap && d.peak_gap_at ? (
+              <>Call in overtime from <b>{hourLabel(d.first_gap)}</b>. The gap peaks at <b>{num(d.peak_extra_agents)} extra agents</b> around
+                {" "}<b>{hourLabel(d.peak_gap_at)}</b>. If it lasts beyond 12 hours, request the partner's surge team, and switch on the
+                phone message pointing customers to app self-rebooking.</>
+            ) : <>No extra agents needed: the normal roster covers this.</>}
+          </div>
           <div className="grid g4 metrics">
             <Metric label="Extra calls expected (48h)" value={num(d.extra_calls)} />
             <Metric label="Peak calls / hour" value={num(d.peak_calls)} delta={`vs ${num(d.peak_calls_normal)} normal`} />
@@ -224,12 +259,6 @@ function WhatIf() {
               </ResponsiveContainer>
             </ChartCard>
           </div>
-          {d.first_gap && d.peak_gap_at && (
-            <div className="callout good">
-              <b>Recommendation:</b> call in overtime from <b>{hourLabel(d.first_gap)}</b>, peak gap of <b>{num(d.peak_extra_agents)} agents</b> around
-              {" "}<b>{hourLabel(d.peak_gap_at)}</b>. Request partner surge if the gap lasts beyond 12h. Turn on the IVR message pointing to app self-rebooking.
-            </div>
-          )}
         </>
       )}
     </>
@@ -291,9 +320,14 @@ function Monitor({ s }: { s: P3Summary }) {
     <>
       <Answer>
         Track WAPE and bias <b>separately for disrupted hours</b> (rare, and they matter most), interval coverage, and the
-        service-level outcome. Watch for <b>structural breaks</b>: a new self-service rebooking flow, IVR or partner changes calls per
+        service-level outcome. Watch for <b><Term k="structuralbreak">structural breaks</Term></b>: a new self-service rebooking flow, IVR or partner changes calls per
         disrupted passenger, and the model will over-staff until it's retrained.
       </Answer>
+      <div className="callout warn">
+        <b>What's wrong right now:</b> since app self-rebooking launched, fewer disrupted passengers phone in. The model still expects
+        the old surge, so it <b>over-forecasts</b>, and on disrupted hours it's now worse than the simple baseline.
+        <br /><b>Action:</b> use the baseline for disruptions, retrain on post-launch events, and shadow-run before switching back.
+      </div>
       <div className="grid g2">
         <ChartCard title="Monthly WAPE (all hours)">
           <ResponsiveContainer>
@@ -327,11 +361,6 @@ function Monitor({ s }: { s: P3Summary }) {
       </div>
       <h2>Retirement / retrain criteria, with live status</h2>
       <Criteria rows={s.criteria} />
-      <div className="callout warn">
-        <b>Diagnosis:</b> after app self-rebooking launched, fewer disrupted passengers phone in. The model now <b>over-forecasts
-        disruption surges</b>, and on disrupted hours it's worse than the naive baseline. Action: retrain with a post-launch indicator
-        (or reweight recent events), keep the baseline as fallback, and shadow-run before switching back.
-      </div>
     </>
   );
 }

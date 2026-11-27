@@ -3,6 +3,7 @@
 # under the same version).
 numpy==2.5.5
 pandas==3.1.1
+pyarrow==26.0.1         # pandas 3 stores text columns in the saved results with Arrow
 scikit-learn==1.9.1
 joblib==1.6.0
 fastapi==0.165.0

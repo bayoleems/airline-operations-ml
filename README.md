@@ -110,3 +110,7 @@ app's Glossary page.
 This is an independent project and is not affiliated with or endorsed by any airline. All data is synthetic, generated
 with known rules so the models can be checked against the truth, and every figure, including costs and prices, is
 illustrative.
+
+## Author
+
+Built by **Saleem Adebayo**. Connect with me on [LinkedIn](https://www.linkedin.com/in/saleem-adebayo/).

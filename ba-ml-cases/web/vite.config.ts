@@ -8,4 +8,10 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": "http://localhost:8008" },
   },
+  build: {
+    // Recharts (with its d3 dependencies) is ~570 kB on its own; keep it in a separately cached file
+    // and accept that size rather than warn on every build.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: { output: { manualChunks: { charts: ["recharts"] } } },
+  },
 });
